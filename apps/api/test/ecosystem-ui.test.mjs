@@ -109,6 +109,15 @@ test("model rows offer a per-model enable/disable control that is escaped and on
   assert.ok(!renderModelRow(model).includes("eco-model-toggle"));
 });
 
+test("model rows offer hide/show that reflects the stored visibility and is absent without a system", () => {
+  const base = { modelId: "m", displayName: "m", enabled: true, billingMode: "FREE", freeTierStatus: "VERIFIED_FREE", cost: { basis: "UNVERIFIED", provenance: null, upstreamProviderId: null, officialEvidenceCount: 0, verifiedAt: null, expiresAt: null }, freeRoute: { eligible: false, blockedBy: [] } };
+  const shown = renderModelRow({ ...base, visible: true }, "s1");
+  assert.ok(shown.includes("Hide model") && shown.includes('data-visible="true"') && !shown.includes("· hidden"));
+  const hidden = renderModelRow({ ...base, visible: false }, "s1");
+  assert.ok(hidden.includes("Show model") && hidden.includes('data-visible="false"') && hidden.includes("· hidden"));
+  assert.ok(!renderModelRow({ ...base, visible: true }).includes("eco-model-visibility"));
+});
+
 test("quota panel escapes values, states that limits are declared, and builds a replacement body", async () => {
   const { renderQuotaPanel, quotaLimitsBody } = await import("../../web/src/ecosystem-view.js");
   const evil = '"><img src=x onerror=alert(1)>';

@@ -1014,6 +1014,13 @@ async function ecoLoadModels(id) {
         await ecoLoadModels(id);
       } catch (error) { if (note) note.textContent = explainError(error.message); }
     }));
+    holder.querySelectorAll(".eco-model-visibility").forEach((button) => button.addEventListener("click", async () => {
+      const note = button.parentElement.querySelector(".eco-model-error");
+      try {
+        await apiRequest(`/api/v1/providers/${encodeURIComponent(button.dataset.system)}/models/${encodeURIComponent(button.dataset.model)}/${button.dataset.visible === "true" ? "hide" : "show"}`, { method: "POST", body: {} });
+        await ecoLoadModels(id);
+      } catch (error) { if (note) note.textContent = explainError(error.message); }
+    }));
   } catch (error) { if (holder.isConnected) holder.textContent = error.message; }
 }
 

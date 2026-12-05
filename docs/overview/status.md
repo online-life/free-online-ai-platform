@@ -21,6 +21,7 @@ Free Online AI Platform is a self-hosted control plane. You connect model source
 | Provider directory (180 entries) with search/filter API | Implemented | Directory only. No entry is verified against its vendor |
 | Connection presets | Partial | 19 presets for the generic OpenAI-compatible adapter. A preset is endpoint configuration, not a verified free tier |
 | AI Ecosystem screen (add, test, discover, enable, edit, rotate key, disconnect) | Implemented | Verified with mock upstreams only; never run against a real FreeLLMAPI, LiteLLM, etc. |
+| Per-model enable/disable and hide/show in AI Ecosystem | Implemented | Rows call the existing model endpoints; hiding changes console visibility only, never routing eligibility; rendering unit-tested, API path covered by `acceptance:ecosystem` (49/49) for enable/disable; hide/show not exercised in a browser |
 | Per-model cost class | Implemented | FREE_VERIFIED, FREE_LIMITED, FREE_TRIAL, PAID, LOCAL, SUBSCRIPTION_REQUIRED, UNKNOWN_COST |
 | Local runtime detection | Implemented | Loopback probe only; identity is not verified; nothing is started |
 | Coding-agent detection | Implemented | Looks on PATH only |

@@ -9,7 +9,7 @@ const select = {
   models: {
     orderBy: { modelId: "asc" as const }, take: 1000,
     select: {
-      modelId: true, displayName: true, enabled: true, privacyApproved: true, billingMode: true, freeTierStatus: true,
+      modelId: true, displayName: true, enabled: true, visible: true, privacyApproved: true, billingMode: true, freeTierStatus: true,
       officialDocumentationUrl: true, metadata: true, lastVerifiedAt: true,
     },
   },

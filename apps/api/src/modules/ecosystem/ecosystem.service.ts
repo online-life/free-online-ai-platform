@@ -11,6 +11,7 @@ export interface EcosystemModelRow {
   modelId: string;
   displayName: string;
   enabled: boolean;
+  visible?: boolean;
   privacyApproved: boolean;
   billingMode: string;
   freeTierStatus: string;
@@ -55,6 +56,8 @@ export interface ModelCostView {
   modelId: string;
   displayName: string;
   enabled: boolean;
+  /** Console visibility only; hiding a model never changes whether it can be routed. */
+  visible: boolean;
   billingMode: string;
   freeTierStatus: string;
   cost: {
@@ -178,6 +181,7 @@ export class EcosystemService {
         modelId: model.modelId,
         displayName: model.displayName,
         enabled: model.enabled,
+        visible: model.visible !== false,
         billingMode: model.billingMode,
         freeTierStatus: model.freeTierStatus,
         cost: {

@@ -106,6 +106,14 @@
    "notes": "Verified with mock upstreams only; never run against a real FreeLLMAPI, LiteLLM, etc."
   },
   {
+   "id": "per-model-enable-disable-and-hide-show-in-ai-ecosystem",
+   "area": "Per-model enable/disable and hide/show in AI Ecosystem",
+   "status": "IMPLEMENTED",
+   "verification": "NONE",
+   "realVerified": false,
+   "notes": "Rows call the existing model endpoints; hiding changes console visibility only, never routing eligibility; rendering unit-tested, API path covered by `acceptance:ecosystem` (49/49) for enable/disable; hide/show not exercised in a browser"
+  },
+  {
    "id": "per-model-cost-class",
    "area": "Per-model cost class",
    "status": "IMPLEMENTED",
