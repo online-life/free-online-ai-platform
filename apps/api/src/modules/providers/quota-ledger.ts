@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ProviderRequestScope } from "./provider.types";
 
@@ -42,12 +43,18 @@ export interface QuotaLedgerRepository {
   readBucket(scope: ProviderRequestScope, providerId: string, modelScope: string, period: QuotaPeriod, windowStart: Date): Promise<QuotaBucket>;
   addToBuckets(scope: ProviderRequestScope, providerId: string, entries: Array<{ modelScope: string; period: QuotaPeriod; windowStart: Date }>, delta: QuotaBucket): Promise<void>;
   /** Atomic: applies `delta` to every entry only if no entry's cap would be exceeded; returns false (changing nothing) otherwise. */
-  reserve(scope: ProviderRequestScope, providerId: string, entries: QuotaReserveEntry[], delta: QuotaBucket): Promise<boolean>;
+  reserve(scope: ProviderRequestScope, providerId: string, entries: QuotaReserveEntry[], delta: QuotaBucket, track?: QuotaReservationTrack): Promise<boolean>;
+  /** Atomically closes a tracked reservation (RESERVED -> SETTLED or RELEASED). False when it was already closed or reclaimed, so a repeat or late call changes nothing. */
+  finish(scope: ProviderRequestScope, providerId: string, id: string, outcome: "SETTLED" | "RELEASED", now: Date): Promise<boolean>;
+  /** Gives back every tracked reservation of this connection that is still open past its expiry (crashed or abandoned requests). Returns how many. */
+  reclaimExpired(scope: ProviderRequestScope, providerId: string, now: Date, limit: number): Promise<number>;
   /** Signed adjustment; counters never go below zero. */
   adjust(scope: ProviderRequestScope, providerId: string, entries: Array<{ modelScope: string; period: QuotaPeriod; windowStart: Date }>, delta: QuotaBucket): Promise<void>;
 }
 export interface QuotaReserveEntry { modelScope: string; period: QuotaPeriod; windowStart: Date; requestCap: number | null; tokenCap: number | null }
-export interface QuotaReservation { providerId: string; modelKey: string; reservedTokens: number; entries: Array<{ modelScope: string; period: QuotaPeriod; windowStart: Date }> }
+export interface QuotaReservationTrack { id: string; modelKey: string; reservedTokens: number; expiresAt: Date; entries: Array<{ modelScope: string; period: QuotaPeriod; windowStart: Date }> }
+export const RESERVATION_TTL_MS = 15 * 60_000;
+export interface QuotaReservation { id: string; providerId: string; modelKey: string; reservedTokens: number; entries: Array<{ modelScope: string; period: QuotaPeriod; windowStart: Date }> }
 
 export function windowStart(period: QuotaPeriod, now: Date): Date {
   const d = new Date(now.getTime());
@@ -93,18 +100,25 @@ export class QuotaLedgerService {
       const cap = (metric: QuotaMetric) => limits.find((l) => l.modelScope === modelScope && l.period === period && l.metric === metric)?.limitValue ?? null;
       return { modelScope, period, windowStart: windowStart(period, now), requestCap: cap("REQUESTS"), tokenCap: cap("TOKENS") };
     }));
-    if (!(await this.repository.reserve(scope, input.providerId, entries, { requests: 1, tokens: reservedTokens }))) throw new Error("PROVIDER_QUOTA_EXCEEDED");
-    return { providerId: input.providerId, modelKey: input.modelKey, reservedTokens, entries: entries.map(({ modelScope, period, windowStart: start }) => ({ modelScope, period, windowStart: start })) };
+    // Abandoned reservations of this connection are given back first, so a crash can only hold capacity until its expiry.
+    await this.repository.reclaimExpired(scope, input.providerId, now, 50);
+    const id = randomUUID();
+    const plain = entries.map(({ modelScope, period, windowStart: start }) => ({ modelScope, period, windowStart: start }));
+    const track: QuotaReservationTrack = { id, modelKey: input.modelKey, reservedTokens, expiresAt: new Date(now.getTime() + RESERVATION_TTL_MS), entries: plain };
+    if (!(await this.repository.reserve(scope, input.providerId, entries, { requests: 1, tokens: reservedTokens }, track))) throw new Error("PROVIDER_QUOTA_EXCEEDED");
+    return { id, providerId: input.providerId, modelKey: input.modelKey, reservedTokens, entries: entries.map(({ modelScope, period, windowStart: start }) => ({ modelScope, period, windowStart: start })) };
   }
 
   /** The request stays counted; the token estimate is replaced by what the provider reported (or removed when it reported nothing). */
   async settle(scope: ProviderRequestScope, reservation: QuotaReservation, actualTokens?: number): Promise<void> {
     const delta = Math.max(0, Math.trunc(actualTokens ?? 0)) - reservation.reservedTokens;
+    if (!(await this.repository.finish(scope, reservation.providerId, reservation.id, "SETTLED", this.clock()))) return;
     if (delta !== 0) await this.repository.adjust(scope, reservation.providerId, reservation.entries, { requests: 0, tokens: delta });
   }
 
   /** Nothing reached the provider (for example the credential could not be resolved): give the reservation back. */
   async release(scope: ProviderRequestScope, reservation: QuotaReservation): Promise<void> {
+    if (!(await this.repository.finish(scope, reservation.providerId, reservation.id, "RELEASED", this.clock()))) return;
     await this.repository.adjust(scope, reservation.providerId, reservation.entries, { requests: -1, tokens: -reservation.reservedTokens });
   }
 
@@ -137,7 +151,21 @@ export class QuotaLedgerService {
 }
 
 export class InMemoryQuotaLedgerRepository implements QuotaLedgerRepository {
-  async reserve(scope: ProviderRequestScope, providerId: string, entries: QuotaReserveEntry[], delta: QuotaBucket): Promise<boolean> {
+  private tracked = new Map<string, QuotaReservationTrack & { scopeKey: string; status: string }>();
+  async finish(scope: ProviderRequestScope, providerId: string, id: string, outcome: "SETTLED" | "RELEASED", _now: Date) {
+    const r = this.tracked.get(id);
+    if (!r || r.scopeKey !== this.key(scope, providerId) || r.status !== "RESERVED") return false;
+    r.status = outcome; return true;
+  }
+  async reclaimExpired(scope: ProviderRequestScope, providerId: string, now: Date, limit: number) {
+    let n = 0;
+    for (const r of this.tracked.values()) {
+      if (n >= limit) break;
+      if (r.scopeKey === this.key(scope, providerId) && r.status === "RESERVED" && r.expiresAt <= now) { r.status = "EXPIRED"; await this.adjust(scope, providerId, r.entries, { requests: -1, tokens: -r.reservedTokens }); n++; }
+    }
+    return n;
+  }
+  async reserve(scope: ProviderRequestScope, providerId: string, entries: QuotaReserveEntry[], delta: QuotaBucket, track?: QuotaReservationTrack): Promise<boolean> {
     // No await between the check and the write: atomic within the single-threaded process.
     const keyOf = (e: { modelScope: string; period: QuotaPeriod; windowStart: Date }) => `${this.key(scope, providerId)}|${e.modelScope}|${e.period}|${e.windowStart.toISOString()}`;
     for (const e of entries) {
@@ -146,6 +174,7 @@ export class InMemoryQuotaLedgerRepository implements QuotaLedgerRepository {
       if (e.tokenCap !== null && cur.tokens + delta.tokens > e.tokenCap) return false;
     }
     for (const e of entries) { const cur = this.buckets.get(keyOf(e)) ?? { requests: 0, tokens: 0 }; this.buckets.set(keyOf(e), { requests: cur.requests + delta.requests, tokens: cur.tokens + delta.tokens }); }
+    if (track) this.tracked.set(track.id, { ...track, scopeKey: this.key(scope, providerId), status: "RESERVED" });
     return true;
   }
   async adjust(scope: ProviderRequestScope, providerId: string, entries: Array<{ modelScope: string; period: QuotaPeriod; windowStart: Date }>, delta: QuotaBucket): Promise<void> {

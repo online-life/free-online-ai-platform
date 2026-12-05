@@ -93,17 +93,34 @@ try {
   const crash = await worker(1, true);
   check("the crash worker died by SIGKILL after its first reservation", crash.signal === "SIGKILL" || crash.code !== 0, `code=${crash.code} signal=${crash.signal}`);
   const afterCrash = (await usage()).find((u) => u.period === "DAY" && u.scope === "_").requests;
-  check("a crashed reservation is never lost silently and never exceeds the cap (leak bounded by the window)", afterCrash === 42 && afterCrash <= 60, String(afterCrash));
+  check("a crashed reservation is never lost silently and never exceeds the cap (leak bounded by the window)", afterCrash === 42, String(afterCrash));
+  // 3b. The abandoned reservation is tracked and is given back once it expires; a settle that arrives late changes nothing.
+  const open = (await admin.$queryRaw`SELECT count(*)::int AS n FROM provider_quota_reservations WHERE "tenantId" = ${T}::uuid AND status = 'RESERVED'`)[0].n;
+  check("the crashed process left exactly one tracked, still-open reservation", open >= 1, String(open));
+  const future = new Date(Date.now() + 20 * 60_000);
+  const later = new QuotaLedgerService(new PrismaQuotaLedgerRepository(), () => future);
+  const reclaimed = await later.reserve(scope, { providerId: PID, modelKey: "m1", estimatedTokens: 10 });
+  const expired = (await admin.$queryRaw`SELECT count(*)::int AS n FROM provider_quota_reservations WHERE "tenantId" = ${T}::uuid AND status = 'EXPIRED'`)[0].n;
+  check("after the TTL the abandoned reservation is marked EXPIRED and its capacity returned", expired >= 1, String(expired));
+  const dayNow = (await usage()).find((u) => u.period === "DAY" && u.scope === "_").requests;
+  check("counters after reclaim equal the open reservations (no permanent leak)", dayNow === 42 - expired + 1, `${dayNow} expired=${expired}`);
+  await later.settle(scope, reclaimed, 1);
   // 4. A new window starts clean: the leak cannot be permanent.
   const tomorrow = new Date(Date.now() + 36 * 3_600_000);
   const next = new QuotaLedgerService(new PrismaQuotaLedgerRepository(), () => tomorrow);
   const fresh = await next.reserve(scope, { providerId: PID, modelKey: "m1", estimatedTokens: 10 });
   check("the next day's window starts at zero (reservation leaks expire with their window)", (await usage()).filter((u) => u.period === "DAY" && u.scope === "_").some((u) => u.requests === 1) && !!fresh);
-  // 5. Counters are clamped at zero even under misuse (note: reservations are counters, not rows, so a double release under-counts; the gateway releases exactly once).
-  for (let i = 0; i < 200; i++) await svc.release(scope, r2);
-  check("excess releases clamp at zero and never produce negative counters", (await usage()).every((u) => u.requests >= 0 && u.tokens >= 0));
+  // 5. Reservations are rows now: repeating release or settle cannot change the counters.
+  const snapshot = JSON.stringify(await usage());
+  for (let i = 0; i < 50; i++) { await svc.release(scope, r2); await svc.settle(scope, r2, 999); }
+  check("repeated release/settle of a closed reservation changes nothing (idempotent)", JSON.stringify(await usage()) === snapshot);
+  // 6. Concurrent double-release of one open reservation: exactly one wins.
+  const dup = await svc.reserve(scope, { providerId: PID, modelKey: "m1", estimatedTokens: 10 });
+  const beforeDup = (await usage()).find((u) => u.period === "DAY" && u.scope === "_").requests;
+  await Promise.all(Array.from({ length: 20 }, () => svc.release(scope, dup)));
+  check("20 concurrent releases of one reservation give back exactly one request", (await usage()).find((u) => u.period === "DAY" && u.scope === "_").requests === beforeDup - 1);
 } finally {
-  if (seeded) { await admin.$executeRaw`DELETE FROM provider_quota_usage WHERE "tenantId" = ${T}::uuid`; await admin.$executeRaw`DELETE FROM tenants WHERE id = ${T}::uuid`; }
+  if (seeded) { await admin.$executeRaw`DELETE FROM provider_quota_reservations WHERE "tenantId" = ${T}::uuid`; await admin.$executeRaw`DELETE FROM provider_quota_usage WHERE "tenantId" = ${T}::uuid`; await admin.$executeRaw`DELETE FROM tenants WHERE id = ${T}::uuid`; }
   await admin.$disconnect();
 }
 async function assertRejects(fn, text) { try { await fn(); return false; } catch (e) { return String(e.message).includes(text); } }

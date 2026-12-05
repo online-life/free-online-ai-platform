@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { withTenantTransaction } from "../../infrastructure/database/transaction";
 import type { ProviderRequestScope } from "./provider.types";
-import type { QuotaBucket, QuotaLedgerRepository, QuotaLimit, QuotaMetric, QuotaPeriod, QuotaReserveEntry } from "./quota-ledger";
+import type { QuotaBucket, QuotaLedgerRepository, QuotaLimit, QuotaMetric, QuotaPeriod, QuotaReservationTrack, QuotaReserveEntry } from "./quota-ledger";
 
 /** Tenant-scoped (row-level security on tenantId). Counters are incremented with a single atomic upsert. */
 export class PrismaQuotaLedgerRepository implements QuotaLedgerRepository {
@@ -45,7 +45,7 @@ export class PrismaQuotaLedgerRepository implements QuotaLedgerRepository {
    * clause carries the caps; the row lock serializes concurrent reservations, so a limit cannot be overshot.
    * If any bucket refuses, the transaction is rolled back and nothing is counted.
    */
-  async reserve(scope: ProviderRequestScope, providerId: string, entries: QuotaReserveEntry[], delta: QuotaBucket): Promise<boolean> {
+  async reserve(scope: ProviderRequestScope, providerId: string, entries: QuotaReserveEntry[], delta: QuotaBucket, track?: QuotaReservationTrack): Promise<boolean> {
     const refused = Symbol("refused");
     try {
       await withTenantTransaction(this.tenantScope(scope), async (tx) => {
@@ -61,6 +61,10 @@ export class PrismaQuotaLedgerRepository implements QuotaLedgerRepository {
               AND (${e.tokenCap === null ? null : BigInt(e.tokenCap)}::bigint IS NULL OR "tokens" + ${BigInt(delta.tokens)} <= ${e.tokenCap === null ? null : BigInt(e.tokenCap)}::bigint)`);
           if (updated === 0) throw refused;
         }
+        // Same transaction: the counters and the reservation record commit or roll back together.
+        if (track) await tx.$executeRaw(Prisma.sql`
+          INSERT INTO "provider_quota_reservations" ("id", "tenantId", "providerId", "modelKey", "reservedTokens", "entries", "expiresAt")
+          VALUES (${track.id}::uuid, ${scope.tenantId}::uuid, ${providerId}, ${track.modelKey}, ${BigInt(track.reservedTokens)}, ${JSON.stringify(track.entries)}::jsonb, ${track.expiresAt})`);
       });
       return true;
     } catch (error) {
@@ -76,6 +80,31 @@ export class PrismaQuotaLedgerRepository implements QuotaLedgerRepository {
           UPDATE "provider_quota_usage" SET "requests" = GREATEST(0, "requests" + ${BigInt(delta.requests)}), "tokens" = GREATEST(0, "tokens" + ${BigInt(delta.tokens)})
           WHERE "tenantId" = ${scope.tenantId}::uuid AND "providerId" = ${providerId} AND "modelScope" = ${e.modelScope} AND "period" = ${e.period} AND "windowStart" = ${e.windowStart}`);
       }
+    });
+  }
+
+  async finish(scope: ProviderRequestScope, providerId: string, id: string, outcome: "SETTLED" | "RELEASED", now: Date): Promise<boolean> {
+    return withTenantTransaction(this.tenantScope(scope), async (tx) => (await tx.$executeRaw(Prisma.sql`
+      UPDATE "provider_quota_reservations" SET "status" = ${outcome}, "finishedAt" = ${now}
+      WHERE "id" = ${id}::uuid AND "tenantId" = ${scope.tenantId}::uuid AND "providerId" = ${providerId} AND "status" = 'RESERVED'`)) === 1);
+  }
+
+  /** FOR UPDATE SKIP LOCKED: concurrent sweepers never reclaim the same row twice. */
+  async reclaimExpired(scope: ProviderRequestScope, providerId: string, now: Date, limit: number): Promise<number> {
+    return withTenantTransaction(this.tenantScope(scope), async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ id: string; reservedTokens: bigint; entries: Array<{ modelScope: string; period: QuotaPeriod; windowStart: string }> }>>(Prisma.sql`
+        SELECT "id"::text AS id, "reservedTokens", "entries" FROM "provider_quota_reservations"
+        WHERE "tenantId" = ${scope.tenantId}::uuid AND "providerId" = ${providerId} AND "status" = 'RESERVED' AND "expiresAt" <= ${now}
+        ORDER BY "expiresAt" LIMIT ${limit} FOR UPDATE SKIP LOCKED`);
+      for (const row of rows) {
+        await tx.$executeRaw(Prisma.sql`UPDATE "provider_quota_reservations" SET "status" = 'EXPIRED', "finishedAt" = ${now} WHERE "id" = ${row.id}::uuid`);
+        for (const e of row.entries) {
+          await tx.$executeRaw(Prisma.sql`
+            UPDATE "provider_quota_usage" SET "requests" = GREATEST(0, "requests" - 1), "tokens" = GREATEST(0, "tokens" - ${row.reservedTokens})
+            WHERE "tenantId" = ${scope.tenantId}::uuid AND "providerId" = ${providerId} AND "modelScope" = ${e.modelScope} AND "period" = ${e.period} AND "windowStart" = ${new Date(e.windowStart)}`);
+        }
+      }
+      return rows.length;
     });
   }
 }

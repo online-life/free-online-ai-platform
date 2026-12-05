@@ -161,3 +161,35 @@ test("the Prisma repository reserves with one conditional UPDATE per bucket insi
   assert.match(src, /async reserve\(/); assert.match(src, /UPDATE "provider_quota_usage"[\s\S]*"requests" \+ .*<=/); assert.match(src, /throw refused/); assert.match(src, /GREATEST\(0/);
   assert.equal((src.match(/withTenantTransaction\(/g) ?? []).length >= 5, true);
 });
+
+test("settle and release are idempotent: a repeat or late call changes nothing", async () => {
+  const s = svc(); await s.setLimits(scopeA, "c1", { limits: [{ metric: "REQUESTS", period: "DAY", limitValue: 5 }] });
+  const keep = await s.reserve(scopeA, { providerId: "c1", modelKey: "m", estimatedTokens: 10 });
+  const gone = await s.reserve(scopeA, { providerId: "c1", modelKey: "m", estimatedTokens: 10 });
+  await s.release(scopeA, gone); await s.release(scopeA, gone); await s.release(scopeA, gone);
+  await s.settle(scopeA, keep, 4); await s.settle(scopeA, keep, 999); await s.release(scopeA, keep);
+  const st = await s.status(scopeA, "c1");
+  assert.equal(st.limits[0].used, 1, "only the settled request remains counted");
+  assert.equal(st.usage.DAY.tokens, 4, "the first settle wins; later calls are ignored");
+});
+
+test("abandoned reservations expire: capacity returns after the TTL and settling late changes nothing", async () => {
+  const saved = now; const s = svc(); await s.setLimits(scopeA, "c2", { limits: [{ metric: "REQUESTS", period: "DAY", limitValue: 1 }] });
+  const lost = await s.reserve(scopeA, { providerId: "c2", modelKey: "m", estimatedTokens: 5 });
+  await assert.rejects(s.reserve(scopeA, { providerId: "c2", modelKey: "m" }), /PROVIDER_QUOTA_EXCEEDED/);
+  now = new Date(saved.getTime() + 14 * 60_000);
+  await assert.rejects(s.reserve(scopeA, { providerId: "c2", modelKey: "m" }), /PROVIDER_QUOTA_EXCEEDED/, "not yet expired");
+  now = new Date(saved.getTime() + 16 * 60_000);
+  const fresh = await s.reserve(scopeA, { providerId: "c2", modelKey: "m" });
+  assert.ok(fresh.id !== lost.id);
+  await s.settle(scopeA, lost, 7); // late: already reclaimed, must not touch the counters
+  assert.equal((await s.status(scopeA, "c2")).limits[0].used, 1);
+  now = saved;
+});
+
+test("reservations are isolated by tenant and connection", async () => {
+  const s = svc(); await s.setLimits(scopeA, "c3", { limits: [{ metric: "REQUESTS", period: "DAY", limitValue: 2 }] });
+  const r = await s.reserve(scopeA, { providerId: "c3", modelKey: "m" });
+  await s.release(scopeB, r); await s.release(scopeA, { ...r, providerId: "other" });
+  assert.equal((await s.status(scopeA, "c3")).limits[0].used, 1, "another tenant or connection cannot release it");
+});

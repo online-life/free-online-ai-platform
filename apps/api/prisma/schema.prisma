@@ -65,6 +65,7 @@ model Tenant {
   providerUsage ProviderUsage[]
   providerQuotaLimits ProviderQuotaLimit[]
   providerQuotaUsage ProviderQuotaUsage[]
+  providerQuotaReservations ProviderQuotaReservation[]
   agents Agent[]
   agentVersions AgentVersion[]
   agentEvaluations AgentEvaluation[]
@@ -975,6 +976,7 @@ model ProviderConnection {
   healthChecks ProviderHealth[]
   usage ProviderUsage[]
   quotaLimits ProviderQuotaLimit[]
+  quotaReservations ProviderQuotaReservation[]
   quotaUsage ProviderQuotaUsage[]
   @@unique([tenantId, scopeKey, key])
   @@unique([tenantId, id])
@@ -1102,6 +1104,24 @@ model ProviderQuotaUsage {
   provider ProviderConnection @relation(fields: [tenantId, providerId], references: [tenantId, id], onDelete: Cascade)
   @@id([tenantId, providerId, modelScope, period, windowStart])
   @@map("provider_quota_usage")
+}
+
+/// One row per open or closed reservation. Lets settle/release be idempotent and lets abandoned reservations expire.
+model ProviderQuotaReservation {
+  id             String    @id @db.Uuid
+  tenantId       String    @db.Uuid
+  providerId     String
+  modelKey       String
+  reservedTokens BigInt
+  entries        Json
+  status         String    @default("RESERVED")
+  expiresAt      DateTime
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider ProviderConnection @relation(fields: [tenantId, providerId], references: [tenantId, id], onDelete: Cascade)
+  @@index([tenantId, providerId, status, expiresAt])
+  @@map("provider_quota_reservations")
 }
 
 model DevicePairing {
