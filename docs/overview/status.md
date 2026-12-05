@@ -39,6 +39,7 @@ Free Online AI Platform is a self-hosted control plane. You connect model source
 | MCP client library | Implemented | Streamable HTTP (JSON replies only), SSRF-guarded, allow-listed tools, schema-checked arguments, bounded text results; mock-tested |
 | MCP server registry API | Implemented | `/api/v1/projects/{id}/mcp-servers` (CRUD, tool discovery, call). https only, no stored credentials, empty allow-list permits nothing, audited; unit-tested with a mock server; migration `0019` not applied to a real DB |
 | MCP registry console screen, per-call approvals and authenticated MCP servers | Planned | Users can only manage servers through the API today |
+| Coding-agent change review and approval rules | Partial | Library only: command and diff classification, deny-by-default decision; unit-tested; not wired to any runner, store or screen |
 | Coding-agent task execution | Planned | Detection exists, execution does not |
 | Durable conversations (API) | Implemented | Persisted per user and project; no console, desktop or CLI chat screen yet; migration `0018` not applied to a real DB |
 | Project API tokens | Implemented | `fapt_…`, hashed; migration `0017` not applied to a real DB |

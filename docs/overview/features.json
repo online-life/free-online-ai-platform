@@ -250,6 +250,14 @@
    "notes": "Users can only manage servers through the API today"
   },
   {
+   "id": "coding-agent-change-review-and-approval-rules",
+   "area": "Coding-agent change review and approval rules",
+   "status": "PARTIAL",
+   "verification": "NONE",
+   "realVerified": false,
+   "notes": "Library only: command and diff classification, deny-by-default decision; unit-tested; not wired to any runner, store or screen"
+  },
+  {
    "id": "coding-agent-task-execution",
    "area": "Coding-agent task execution",
    "status": "PLANNED",
