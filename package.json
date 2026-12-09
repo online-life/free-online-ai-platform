@@ -28,9 +28,9 @@
     }
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
-    "prisma": "6.19.3",
-    "typescript": "^5.8.3"
+    "@types/node": "^26.6.11",
+    "prisma": "7.10.1",
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
