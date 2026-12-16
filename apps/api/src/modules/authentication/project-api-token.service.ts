@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { withTenantTransaction } from "../../infrastructure/database/transaction";
 import { AuditService } from "../audit/audit.service";
@@ -29,7 +29,16 @@ export interface ProjectTokenStore {
   touch(tenantId: string, tokenId: string, now: Date): Promise<void>;
 }
 
-export function hashProjectToken(token: string): string { return createHash("sha256").update(token).digest("hex"); }
+export function hashProjectToken(token: string): string {
+  const iterations = 210_000;
+  const keyLength = 32;
+  const digest = "sha256";
+  const parts = token.split(".", 2);
+  const tenantScope = parts.length === 2 ? parts[0] : "";
+  const salt = createHash("sha256").update(`project-token:${tenantScope}`).digest("hex");
+  const derived = pbkdf2Sync(token, salt, iterations, keyLength, digest).toString("hex");
+  return `pbkdf2_${digest}$${iterations}$${salt}$${derived}`;
+}
 
 export function parseProjectToken(value: string): { tenantId: string; token: string } | null {
   if (!value.startsWith(PROJECT_TOKEN_PREFIX) || value.length > 200) return null;

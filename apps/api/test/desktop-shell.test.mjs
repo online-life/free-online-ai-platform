@@ -47,7 +47,7 @@ test("Electron hardening: isolated, sandboxed, no node integration, validated na
   for (const needle of ["contextIsolation: true", "nodeIntegration: false", "sandbox: true", "webSecurity: true", "allowRunningInsecureContent: false", "setWindowOpenHandler", "will-navigate"]) assert.ok(main.includes(needle), needle);
   assert.ok(!/enableRemoteModule|webviewTag:\s*true|nodeIntegrationInSubFrames:\s*true/.test(main));
   const html = readFileSync(desktop("src/onboarding.html"), "utf8");
-  assert.match(html, /Content-Security-Policy[^>]*script-src 'self'/); assert.ok(!/<script>[^<]/.test(html) && !/onclick=/.test(html), "no inline script");
+  assert.match(html, /Content-Security-Policy[^>]*script-src 'self'/); assert.ok(!/<script>[^<]/i.test(html) && !/onclick=/.test(html), "no inline script");
   const preload = readFileSync(desktop("src/preload.cjs"), "utf8");
   assert.ok(!/ipcRenderer\.(send|on)\(|require\("fs"\)|child_process/.test(preload));
   assert.ok([...preload.matchAll(/invoke\("([^"]+)"/g)].every((m) => m[1].startsWith("platform:")));
