@@ -115,7 +115,7 @@ async function main() {
   r = await A.call("POST", "/api/v1/auth/bootstrap", { bootstrapToken, tenantName: "Acceptance A", tenantSlug: "acceptance-a" }, { auth: false });
   check("tenant A owner bootstrapped", r.status === 201, r.text);
   const tenantA = r.json.tenant.id, ownerA = r.json.credentials;
-  await A.login(tenantA, ownerA.username, ownerA.password, "Acceptance-New-Password-A1");
+  await A.login(tenantA, ownerA.username, ownerA.password, `Cc3-${randomBytes(12).toString("hex")}`);
   r = await A.call("GET", "/api/v1/platform/model-policies"); const policy = r.json;
   r = await A.call("PUT", "/api/v1/platform/model-policies", { ...Object.fromEntries(["freeModelsEnabled", "paidModelsEnabled", "localModelsEnabled", "customProvidersEnabled", "automaticDiscovery", "automaticRefresh"].map((k) => [k, policy[k]])), localModelsEnabled: true, customProvidersEnabled: true, monthlyCostLimit: policy.monthlyCostLimit ?? null });
   check("platform policy allows custom local connections", r.status === 200, r.text);
@@ -125,7 +125,7 @@ async function main() {
   const { withTenantTransaction } = require(`${apiRoot}dist/apps/api/src/infrastructure/database/transaction.js`);
   const { hashPassword } = require(`${apiRoot}dist/apps/api/src/modules/authentication/password-hash.js`);
   const { IdentityService } = require(`${apiRoot}dist/apps/api/src/modules/identity/identity.service.js`);
-  const tenantB = (await import("node:crypto")).randomUUID(); const passB = "Acceptance-Password-B-123456";
+  const tenantB = (await import("node:crypto")).randomUUID(); const passB = `Dd4-${randomBytes(12).toString("hex")}`;
   await withTenantTransaction({ tenantId: tenantB }, async (tx) => {
     await tx.tenant.create({ data: { id: tenantB, name: "Acceptance B", slug: "acceptance-b" } });
     const user = await tx.user.create({ data: { tenantId: tenantB, username: "owner-b", normalizedUsername: "owner-b", passwordHash: await hashPassword(passB), passwordChangeRequired: false } });
@@ -189,8 +189,9 @@ async function main() {
   r = await A.call("GET", "/api/v1/ecosystem/systems"); check("isolation: A does not see B's system", r.json.items.length === 1 && !r.text.includes("Gateway B"), r.text);
 
   // ---- permissions inside a tenant ----
-  await new IdentityService().create({ tenantId: tenantA, username: "acc-lowpriv", password: "Acceptance-Low-123456" });
-  await LOW.login(tenantA, "acc-lowpriv", "Acceptance-Low-123456", "Acceptance-Low-654321");
+  const lowTemp = `Aa1-${randomBytes(12).toString("hex")}`, lowFinal = `Bb2-${randomBytes(12).toString("hex")}`; // generated per run, never a literal
+  await new IdentityService().create({ tenantId: tenantA, username: "acc-lowpriv", password: lowTemp });
+  await LOW.login(tenantA, "acc-lowpriv", lowTemp, lowFinal);
   for (const [n, m, p, b] of [["list", "GET", "/api/v1/ecosystem/systems"], ["detail", "GET", `/api/v1/ecosystem/systems/${idA}`], ["add", "POST", "/api/v1/providers", system("acc-x", "X", "k")], ["edit", "PATCH", `/api/v1/providers/${idA}`, { name: "x" }], ["test", "POST", `/api/v1/providers/${idA}/test-connection`, {}], ["disconnect", "POST", `/api/v1/providers/${idA}/revoke-key`, {}]]) {
     r = await LOW.call(m, p, b); check(`permissions: ${n} denied without provider.manage`, r.status === 403, `${r.status} ${r.text}`);
   }

@@ -1,4 +1,5 @@
-import { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { z } from "zod";
 import { withTenantTransaction } from "../../infrastructure/database/transaction";
 import { AuditService } from "../audit/audit.service";
@@ -29,14 +30,17 @@ export interface ProjectTokenStore {
   touch(tenantId: string, tokenId: string, now: Date): Promise<void>;
 }
 
-export function hashProjectToken(token: string): string {
+const pbkdf2Async = promisify(pbkdf2);
+
+/** Runs on the libuv thread pool (about 35 ms of CPU per call); the synchronous variant would block the event loop on every compat request. */
+export async function hashProjectToken(token: string): Promise<string> {
   const iterations = 210_000;
   const keyLength = 32;
   const digest = "sha256";
   const parts = token.split(".", 2);
   const tenantScope = parts.length === 2 ? parts[0] : "";
   const salt = createHash("sha256").update(`project-token:${tenantScope}`).digest("hex");
-  const derived = pbkdf2Sync(token, salt, iterations, keyLength, digest).toString("hex");
+  const derived = (await pbkdf2Async(token, salt, iterations, keyLength, digest)).toString("hex");
   return `pbkdf2_${digest}$${iterations}$${salt}$${derived}`;
 }
 
@@ -65,9 +69,10 @@ export class ProjectApiTokenService {
     const now = this.clock();
     if ((await this.store.countActive(actor.tenantId, projectId, now)) >= MAX_TOKENS_PER_PROJECT) throw new Error("PROJECT_TOKEN_LIMIT_REACHED");
     const token = `${PROJECT_TOKEN_PREFIX}${actor.tenantId}.${randomBytes(32).toString("base64url")}`;
+    const tokenHash = await hashProjectToken(token);
     const record = await this.store.insert({
       tenantId: actor.tenantId, projectId, createdBy: actor.userId, name: input.name,
-      tokenHash: hashProjectToken(token), tokenPrefix: token.slice(0, PROJECT_TOKEN_PREFIX.length + 8 + 4),
+      tokenHash, tokenPrefix: token.slice(0, PROJECT_TOKEN_PREFIX.length + 8 + 4),
       expiresAt: input.expiresInDays ? new Date(now.getTime() + input.expiresInDays * 86_400_000) : null,
     });
     await this.audit?.record({ tenantId: actor.tenantId, projectId, actorUserId: actor.userId, action: "PROJECT_API_TOKEN_CREATED", resourceType: "project_api_token", resourceId: record.id });
@@ -85,7 +90,7 @@ export class ProjectApiTokenService {
   async verify(value: string, expectedProjectId: string): Promise<{ tenantId: string; projectId: string; userId: string; tokenId: string } | null> {
     const parsed = parseProjectToken(value);
     if (!parsed) return null;
-    const hash = hashProjectToken(parsed.token);
+    const hash = await hashProjectToken(parsed.token);
     const record = await this.store.findByHash(parsed.tenantId, hash);
     if (!record) return null;
     const a = Buffer.from(record.tokenHash); const b = Buffer.from(hash);
