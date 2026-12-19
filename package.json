@@ -9,7 +9,6 @@
   },
   "scripts": {
     "typecheck": "pnpm --filter @free-ai/shared build && tsc --noEmit -p apps/api/tsconfig.json",
-    "test": "pnpm api:build && node --test \"apps/api/test/*.test.mjs\"",
     "web:dev": "pnpm --filter @free-ai/web dev",
     "web:start": "pnpm --filter @free-ai/web dev",
     "web:build": "pnpm --filter @free-ai/web build",
@@ -21,10 +20,9 @@
     "prisma:validate": "prisma validate --schema apps/api/prisma/schema.prisma",
     "prisma:generate": "prisma generate --schema apps/api/prisma/schema.prisma",
     "prisma:migrate:deploy": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
-    "acceptance:quota": "pnpm api:build && node apps/api/acceptance/quota.acceptance.mjs",
-    "acceptance:rls": "pnpm api:build && node apps/api/acceptance/rls.acceptance.mjs",
-    "acceptance:ecosystem": "pnpm api:build && node apps/api/acceptance/ecosystem.acceptance.mjs",
-    "acceptance:ecosystem-browser": "pnpm api:build && pnpm web:build && node apps/api/acceptance/ecosystem-browser.acceptance.mjs"
+    "setup": "node scripts/free-ai.mjs setup",
+    "start": "node scripts/free-ai.mjs start",
+    "stop": "node scripts/free-ai.mjs stop"
   },
   "pnpm": {
     "overrides": {

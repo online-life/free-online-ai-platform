@@ -13,7 +13,7 @@ command -v tar >/dev/null || { echo "TAR_REQUIRED" >&2; exit 2; }
 command -v gzip >/dev/null || { echo "GZIP_REQUIRED" >&2; exit 2; }
 command -v sha256sum >/dev/null || { echo "SHA256SUM_REQUIRED" >&2; exit 2; }
 command -v git >/dev/null || { echo "GIT_REQUIRED" >&2; exit 2; }
-for required in package.json pnpm-lock.yaml README.md LICENSE NOTICE SECURITY.md PRIVACY.md compose.yaml scripts/free-ai scripts/free-ai.ps1 scripts/docker-setup.sh scripts/docker-setup.ps1; do
+for required in package.json pnpm-lock.yaml README.md LICENSE NOTICE scripts/free-ai scripts/free-ai.mjs scripts/free-ai.cmd; do
   [[ -f "$ROOT/$required" ]] || { echo "SOURCE_PACKAGE_INPUT_MISSING:$required" >&2; exit 2; }
 done
 [[ ! -e "$ARCHIVE" && ! -e "$CHECKSUM" && ! -e "$MANIFEST" ]] || { echo "REFUSING_TO_OVERWRITE_RELEASE_ARTIFACT" >&2; exit 2; }

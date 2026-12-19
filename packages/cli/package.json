@@ -1,7 +1,7 @@
 {
   "name": "free-online-ai-platform",
   "version": "0.1.0",
-  "description": "Cross-platform bootstrap and management CLI for Free Online AI Platform",
+  "description": "Command-line client for Free Online AI Platform (native, no Docker)",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -12,7 +12,6 @@
   },
   "files": [
     "bin/",
-    "README.md",
     "LICENSE",
     "NOTICE"
   ],

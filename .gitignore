@@ -75,3 +75,4 @@ release-candidate-*/
 # The desktop packaging icon is a source asset, not a build output.
 !apps/desktop/build/
 !apps/desktop/build/icon.png
+.run/
