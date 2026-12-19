@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +31,14 @@ const server = createServer(async (request, response) => {
   if (request.url === "/config.js" && (request.method === "GET" || request.method === "HEAD")) {
     response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": contentSecurityPolicy });
     response.end(request.method === "HEAD" ? undefined : `window.FREE_AI_API_BASE = ${JSON.stringify(apiBase)};`);
+    return;
+  }
+  if (request.url === "/brand-icons.css" && (request.method === "GET" || request.method === "HEAD")) {
+    // One mask rule per assets/providers/<id>.svg, so adding a brand needs no CSS edit and no inline style (CSP style-src 'self').
+    const names = (await readdir(resolve(root, "assets/providers")).catch(() => [])).filter((name) => /^[a-z0-9-]+\.svg$/.test(name)).sort();
+    const css = names.map((name) => `.brand-icon[data-brand="${name.slice(0, -4)}"]{-webkit-mask-image:url(/assets/providers/${name});mask-image:url(/assets/providers/${name})}`).join("\n");
+    response.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": contentSecurityPolicy });
+    response.end(request.method === "HEAD" ? undefined : css);
     return;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {

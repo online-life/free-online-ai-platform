@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/brand/repository-banner.svg" alt="Free Online AI Platform: provider keys, gateways, local runtimes and access platforms routed through a free-first router to agents and apps" width="100%">
+  <img src="assets/brand/repository-banner.svg" alt="Free Online AI Platform" width="100%">
 </p>
 
 <h1 align="center">Free Online AI Platform</h1>
 
-<p align="center"><strong>A self-hosted, free-first control plane that connects the AI model sources you already have, keeps routing inside a free-only policy, and runs agents on your projects.</strong></p>
+<p align="center"><strong>One interface for free AI models. Bring your own provider keys, let the platform route and organise the work, and keep everything free by policy.</strong></p>
 
 <p align="center">
   <a href="https://github.com/online-life/free-online-ai-platform/actions/workflows/ci.yml"><img src="https://github.com/online-life/free-online-ai-platform/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
@@ -13,220 +13,97 @@
   <img src="https://img.shields.io/badge/Release-Pre--release-orange" alt="Pre-release">
 </p>
 
-<p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/README.md">Documentation</a> ·
-  <a href="#status">Status</a> ·
-  <a href="docs/architecture/README.md">Architecture</a> ·
-  <a href="docs/providers/catalog.md">Provider directory</a> ·
-  <a href="SECURITY.md">Security</a>
-</p>
+This file is the only documentation in the repository. If something is not described here, it is not promised.
 
-> **Pre-release.** No stable version, npm package or signed installer is published. [Status](#status) says exactly what works, what is partial and what is not built. Nothing here has been verified against a real third-party service yet; connections are tested with mock upstreams only.
+> **Pre-release.** No stable version, npm package or signed installer is published. Provider connections have been tested against mock upstreams only, never against a real third-party service. See [Status](#status).
 
-## Why
+## What it is
 
-Free AI capacity is scattered across provider keys, gateways, access platforms and local runtimes, each with its own limits and terms. This platform gives you one place to connect them, see which models are really free, and route work only to eligible ones, without ever falling back to a paid model unnoticed.
+A self-hosted platform with a single web console (and optional desktop shell and CLI) that:
 
-- **Free first.** Only model offers with verified free (or local) cost class are routed by default. Unknown, trial and paid offers are blocked, and a free route never silently falls back to paid.
-- **Paid is optional and separate.** Planned as its own section with its own opt-in, budget and accounting. Not built.
-- **Honest capacity.** It combines the legitimate free quotas you hold and reports measured usage only. It does not create accounts, rotate identities or chain gateways to evade quotas or terms.
-- **Your keys, your machine.** Keys are encrypted server-side and never returned to the browser.
+- takes **your own** API keys or local runtimes (Groq, OpenRouter, Gemini, Ollama, LM Studio, vLLM and many more) and stores the keys encrypted;
+- exposes **one unified endpoint** per project (OpenAI-compatible chat, Anthropic-style `/v1/messages`, `/responses`, and an MCP server) so apps and coding agents talk to the platform and never to a provider directly;
+- **routes only to offers verified as free.** A free route never silently falls back to a paid one. Paid models exist only in a separate, explicitly enabled "Paid" section (policy decided, not built);
+- distributes work across the providers you supplied, enforces per-project quotas, and records an immutable audit log.
 
-## Screens
-
-| Dark | Light |
-| --- | --- |
-| <img src="docs/images/console-signed-out-dark.png" alt="Signed-out console, dark theme"> | <img src="docs/images/console-signed-out-light.png" alt="Signed-out console, light theme"> |
-
-<p align="center">
-  <img src="docs/images/console-signed-out-mobile-dark.png" alt="Signed-out console at 390 px width, dark theme" width="240">
-  &nbsp;
-  <img src="docs/images/console-signed-out-mobile-light.png" alt="Signed-out console at 390 px width, light theme" width="240">
-</p>
-
-*Captured from the real web build in its signed-out state. Workspace screens need a running API and database; they are not mocked here.*
-
-## Features
-
-| Feature | Status |
-| --- | --- |
-| Owner bootstrap, sessions, roles, tenants, projects, audit | Implemented |
-| Encrypted provider keys with versioned key rotation | Implemented |
-| OpenAI-compatible gateway with free-only eligibility per model offer | Implemented, including SSE streaming (mock-tested) |
-| Automatic model selection with fallback (`POST /api/v1/projects/{id}/ai/execute`) | Implemented; fallback only on retryable errors and before any output |
-| Native Anthropic, Gemini, Cohere, Bedrock adapters | Implemented; mock-tested only, never run against the real services |
-| `/v1/messages` and `/v1/responses` compatibility endpoints | Implemented; mock-tested only |
-| Durable conversations API (`/api/v1/projects/{id}/conversations`, per user and project) | Implemented; unit-tested; migration `0018` never applied to a real database |
-| Project-scoped API tokens for the compatibility endpoints | Implemented; unit-tested; migration `0017` never applied to a real database |
-| Operator-declared provider quota ledger | Implemented; migration `0016` never applied to a real database |
-| **AI Ecosystem** screen: add, test, discover models, enable, edit, rotate key, disconnect | Implemented; mock-tested |
-| Per-model cost class and routing decision record | Implemented |
-| Provider directory (180 entries) with access-type separation and search API | Implemented; directory only |
-| Local runtime and coding-agent detection | Implemented; detect only, starts nothing |
-| Agents, workflow runs, approvals | Partial (model-only steps) |
-| Sandboxed execution runtime | Partial (Linux, Bubblewrap) |
-| Desktop shell (Electron) | Partial (unsigned, not published) |
-| Desktop app: bundled CLI, connect to a remote server, hardened Electron settings | Implemented; unit-tested; never built or run on any OS |
-| MCP server (`POST /p/{projectId}/v1/mcp`, one `chat` tool through the free-only router) | Implemented; unit-tested only |
-| Image generation through OpenAI-compatible endpoints (adapter operation `IMAGE`) | Implemented; mock-tested only; no console screen |
-| Audio, transcription, video, coding-agent execution, paid section | **Not built** |
-
-Full matrix with notes: [docs/overview/status.md](docs/overview/status.md).
+It is free software (Apache-2.0) with no subscription. Your only costs are whatever hardware you host on; provider usage stays inside each provider's free tier.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph Clients
-    W[Web console]
-    D[Desktop shell]
-    C[free-ai CLI]
-  end
-  subgraph Platform["Modular monolith"]
-    A[API]
-    G[Unified gateway<br/>free-only policy]
-    S[(PostgreSQL<br/>RLS + audit)]
-    R[Runtime sandbox]
-  end
-  subgraph Sources["Model sources"]
-    K[Provider keys]
-    GW[Gateways]
-    L[Local runtimes]
-    P[Access platforms]
-  end
-  W --> A
-  D --> A
-  C --> A
-  A --> S
-  A --> G
-  A --> R
-  G --> K
-  G --> GW
-  G --> L
-  G --> P
-```
+A modular monolith (no microservices):
 
-More: [architecture](docs/architecture/README.md) · [free-first routing](docs/architecture/routing.md) · [security architecture](docs/security/README.md).
+| Part | Path | Role |
+| --- | --- | --- |
+| API | `apps/api` | TypeScript, Prisma 6, PostgreSQL with forced row-level security and an append-only audit log. Gateway, free-only router, quota ledger, conversations, MCP server and client, agents. |
+| Web console | `apps/web` | Dependency-free JavaScript UI served by `server.mjs` with a strict CSP. |
+| Desktop shell | `apps/desktop` | Electron wrapper (unsigned, not published). |
+| Runtime | `services/ai-runtime` | Sandboxed code-execution runtime (Linux, Bubblewrap). |
+| CLI | `packages/cli`, `scripts/free-ai.mjs` | `free-ai chat` and the local launcher. |
 
-![Platform ecosystem](docs/diagrams/platform-ecosystem.svg)
+Request path: client → project token (`fapt_…`) → API → free-only router → provider adapter (SSRF-guarded HTTP) → your provider or local runtime. Fallback happens at most twice and only before any output has been sent.
 
-## Ecosystem
+## Run it locally
 
-The directory classifies **180 services** into access types so a key-issuing provider is never confused with a gateway or a local runtime. A directory entry is information, **not support**: support means a connection that passed a real test.
-
-| Access type | Count | Examples |
-| --- | ---: | --- |
-| Providers that issue you an API key | 92 | OpenAI, Groq, Mistral, DeepSeek, OpenRouter, Together AI |
-| Access platforms | 1 | OpenCode Zen |
-| Gateway software you run | 42 | FreeLLMAPI, LiteLLM, OmniRoute, Bifrost |
-| Local model servers | 11 | Ollama, LM Studio, vLLM, llama.cpp |
-| Coding clients | 17 | Claude Code, Codex CLI, Cline, Goose |
-| API-management and MCP gateways | 6 | Kong AI Gateway, Tyk, MCP Context Forge |
-| Unclassified | 11 | AI Horde, GitHub Models, Pollinations |
-
-19 entries have a ready-made connection preset for the generic OpenAI-compatible adapter. Browse everything: [docs/providers/catalog.md](docs/providers/catalog.md), or on a running instance `GET /api/v1/catalog/providers?accessModel=PLATFORM_ACCESS&q=zen`.
-
-### Model routing
-
-Requests name an explicit provider and model; the gateway authenticates, checks the free-only policy and provider health, calls the adapter and records the decision. Details and diagram: [docs/architecture/routing.md](docs/architecture/routing.md). Automatic selection and fallback exist; budgets are not built.
-
-### Gateways, local models, API keys
-
-- [Gateways](docs/gateways/README.md): FreeLLMAPI, LiteLLM, OmniRoute, Bifrost and other OpenAI-compatible gateways. You run them; the platform never installs or starts them.
-- [Local models](docs/local-models/README.md): Ollama, LM Studio, vLLM and others on loopback ports; detection only.
-- [API keys](docs/security/README.md#credential-handling): typed once, encrypted with AES-256-GCM, never returned.
-- [Coding agents](docs/coding-agents/README.md): detection only. [Media](docs/media/README.md) and [MCP](docs/mcp/README.md): planned.
-
-## Quick start
-
-Requirements: Node.js 22+, Git, Docker with Compose v2. Linux/macOS also OpenSSL; Windows PowerShell 7 and WSL 2.
+Requirements: Node.js 22+, pnpm 9, and a PostgreSQL 16 database you can reach (local or remote). The launcher does not install PostgreSQL.
 
 ```bash
 git clone https://github.com/online-life/free-online-ai-platform.git
 cd free-online-ai-platform
-./scripts/free-ai start          # first run sets up secrets and starts services; Windows: ./scripts/free-ai.ps1 start
-./scripts/free-ai url            # prints the web console address
+export DATABASE_URL='postgresql://USER:PASSWORD@127.0.0.1:5432/free_ai'
+node scripts/free-ai.mjs setup     # writes a private .env, installs, migrates, builds
+node scripts/free-ai.mjs start     # starts API + web in the background
+node scripts/free-ai.mjs url       # prints the console address
 ```
 
-The first start writes a private `.env` with the bootstrap token and encryption key. **Back it up with PostgreSQL before upgrading.** Open the console and follow [First use](docs/getting-started/first-use.md): create the owner, enable external systems, connect and test a gateway or local runtime, enable it.
+Other commands: `stop`, `restart`, `status`, `logs`, `doctor`, `backup FILE`, `restore FILE`. `./scripts/free-ai` (Linux/macOS) and `scripts\free-ai.cmd` (Windows) are thin wrappers; `pnpm setup|start|stop` also work.
 
-CLI commands: `install`, `start`, `stop`, `restart`, `status`, `doctor`, `logs`, `backup`, `config`, `url`, `api-url`, `version`, `update`, `uninstall`, `help`.
+`setup` creates `.env` (mode 600) with a bootstrap token and an encryption master key. **Back both up together with the database.** Provider API keys are never placed in files; add them in the console. Open the console, create the owner with the bootstrap token, add a provider, test it, enable it.
 
-- **npm:** package `free-online-ai-platform` / command `free-ai` is **not published**; do not run the global install yet.
-- **Desktop shell:** `apps/desktop` (Electron; NSIS, DMG/ZIP, AppImage/DEB/RPM configured). Unsigned, not built or published. See [installation](docs/installation/README.md#desktop-shell).
-- **From source:** see [Development](docs/development/README.md).
+Main variables: `DATABASE_URL`, `BOOTSTRAP_TOKEN`, `SECRETS_MASTER_KEY` (base64 of 32 random bytes), `API_HOST`, `API_PORT`, `WEB_HOST`, `WEB_PORT`, `WEB_ORIGIN`, `API_BASE_URL`, `LOG_LEVEL`. See `.env.example`.
 
-## Configuration
+## Hosting it on a site
 
-Copy `.env.example` (local) or `.env.docker.example` (Compose). Provider API keys never go in files; add them in the console.
+The same build can be run on a server behind a TLS reverse proxy: set `WEB_ORIGIN` and `API_BASE_URL` to the public HTTPS origins, use a managed PostgreSQL, and keep `.env` private. **A multi-user hosted service run by the project owners is not built or deployed.** That needs infrastructure, a domain, abuse controls and a privacy/terms policy that do not exist yet.
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | PostgreSQL connection |
-| `BOOTSTRAP_TOKEN` | One-time token for the first owner |
-| `SECRETS_MASTER_KEY` | Base64 of 32 random bytes; encrypts stored keys |
-| `SECRETS_KEY_VERSION`, `SECRETS_KEYRING`, `SECRETS_ACTIVE_KEY_VERSION` | Versioning and rotation |
-| `API_HOST`, `API_PORT`, `WEB_HOST`, `WEB_PORT`, `WEB_ORIGIN`, `API_BASE_URL` | Addresses and origins |
-| `LOG_LEVEL` | `info` by default |
+## Brand icons
 
-All variables: [docs/configuration](docs/configuration/README.md).
+Marks for 56 AI models, inference providers, gateways, clouds, local runtimes, media tools and coding agents live in `apps/web/assets/providers/`. They are single-colour SVGs from `@lobehub/icons-static-svg` (MIT), tinted by the page for light and dark themes. Brands without a published mark (SGLang, LiteLLM, Bifrost, OmniRoute, FreeLLMAPI, Jan, LocalAI, llama.cpp) show a neutral mark.
+
+**To add a brand:**
+
+1. Save a small single-colour SVG (`fill="currentColor"`, no scripts or external links) as `apps/web/assets/providers/<id>.svg`.
+2. Add one row to `BRAND_ROWS` in `apps/web/src/provider-identity.js`: `[id, display name, category, [aliases]]`. Aliases are lowercase fragments that appear in a connection's name.
+3. Restart the web server (or run `pnpm web:build`). The server generates the mask rule for every SVG in that folder, so no CSS edit is needed.
+
+**To add a provider preset** (default base URL, models, cost class), add an entry in `apps/web/src/provider-presets.js`. Logos are trademarks of their owners and identify the service only; they imply no endorsement.
 
 ## Security
 
-- Keys are encrypted server-side, never returned to the browser, logs or audit records.
-- Tenant isolation with PostgreSQL row-level security; append-only audit log.
-- Sessions with CSRF protection; role-based permissions; every model request goes through the gateway policy.
-- Execution runs in a sandbox with scoped authorization and approval.
+- Keys are encrypted at rest (versioned master key); responses never return them.
+- Row-level security is forced on tenant tables; the audit log is immutable.
+- Outbound provider calls pass through an SSRF-guarded client; local endpoints must be loopback.
+- Untrusted code runs only in the sandbox runtime, never with host root.
+- Project tokens are hashed (PBKDF2-SHA256); MCP servers are https-only with a deny-by-default tool allow-list.
 
-Details and limits: [docs/security](docs/security/README.md). Report vulnerabilities per [SECURITY.md](SECURITY.md); data handling in [PRIVACY.md](PRIVACY.md).
-
-## Development and tests
-
-```bash
-pnpm install --frozen-lockfile
-pnpm typecheck && pnpm web:typecheck && pnpm runtime:typecheck
-pnpm test                        # focused security, permission, secret-leak and integration tests (mock based)
-```
-
-Optional PostgreSQL runs (also `pnpm acceptance:rls`, `pnpm acceptance:quota`; see [migrations](docs/development/migrations.md)) against a dedicated empty `*_acceptance` PostgreSQL database: `pnpm acceptance:ecosystem` and `pnpm acceptance:ecosystem-browser` (needs `playwright`). Both use a loopback mock upstream only. See [Development](docs/development/README.md).
+Report vulnerabilities privately through GitHub Security Advisories on this repository.
 
 ## Status
 
 | Area | State |
 | --- | --- |
 | Owner bootstrap, sessions, roles, tenants, projects, audit | Implemented |
-| Encrypted provider keys, key rotation | Implemented (no re-encryption tool for existing rows) |
-| OpenAI-compatible gateway, free-only eligibility | Implemented; streaming mock-tested |
-| Provider directory, integration records, cost classes | Implemented; no vendor verification |
-| AI Ecosystem screen, detection, routing decision record | Implemented; mock-tested only; never run against a real FreeLLMAPI, Ollama, etc. |
-| Agents, workflow runs, approvals | Constrained model-only steps |
-| Execution runtime (Bubblewrap) | Linux only |
-| Web console | Partial; no chat window |
-| Declared limits and measured usage per connection (AI Ecosystem → card) | Implemented; unit-tested rendering; not run against a live API |
-| Audio, transcription, video | Not built |
-| MCP client library (allow-listed tools, SSRF-guarded; mock-tested) | Implemented |
-| MCP server registry API (per-project servers, stored tool allow-lists; mock-tested) | Implemented; no console screen |
-| MCP registry screen, per-call approvals, authenticated MCP servers | Not built |
-| `free-ai chat` one-shot prompt through a running platform with a project API token | Implemented; tested against a mock server |
-| Chat page in the web console and desktop app (persistent conversations) | Implemented; rendering unit-tested; not run against a live API; no streaming, attachments or export |
-| Interactive terminal chat | Not built |
+| Encrypted provider keys, free-only router, quota ledger | Implemented; mock upstreams only |
+| OpenAI-compatible, Anthropic, Gemini, Cohere, Bedrock adapters | Implemented; never run against the real services |
+| Unified endpoints, MCP server and client, MCP server registry API | Implemented; no registry screen |
+| Chat page with persistent conversations | Implemented; no streaming in the UI, no attachments |
+| Local launcher, backup and restore | Implemented and run against a real PostgreSQL |
+| Brand icon gallery | Implemented; verified in a browser |
+| Desktop shell | Configured; unsigned, not built or published |
+| Hosted multi-user service | Not built |
+| Image, audio, video generation | Not built |
 | Paid section | Policy decided; not built |
-| Automatic setup of agents, skills, environment variables | Not built |
-| Signed installers, npm publication, auto-update | Not done |
-
-## Roadmap
-
-In order of dependency, subject to owner approval of each slice: verify the first gateway, local runtime and native adapters against real instances; budgets; durable conversations; coding-agent execution; media; MCP client and tool permissions; the separate paid section; signed installers and npm publication.
-
-## Contributing
-
-See [docs/contributing](docs/contributing/README.md). Keep changes small, never commit secrets, and report only what you actually ran.
-
-## Documentation
-
-[Documentation index](docs/README.md) · [Brand and design system](docs/branding/README.md) · [API](docs/api/README.md) · [Troubleshooting](docs/troubleshooting/README.md)
+| Automated test suite, repository docs | **Removed by owner decision (2026-12-19).** Type checks, build, `prisma validate` and CI migration apply remain. |
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Mr. Joe.
+Apache-2.0, see `LICENSE` and `NOTICE`.

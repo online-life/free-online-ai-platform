@@ -115,3 +115,13 @@ html[data-theme=light] .stat-symbol{color:#4f57e0}
 .chat-form{display:grid;gap:8px}.chat-form textarea,.chat-form input{width:100%;box-sizing:border-box}
 .chat-actions{display:flex;gap:8px}.chat-error{color:#ff8a8a;min-height:1.2em;margin:0}.chat-empty{opacity:.75}
 @media (max-width:820px){.chat-layout{grid-template-columns:1fr}.chat-main{grid-template-rows:minmax(240px,50vh) auto}}
+
+/* Brand marks: single-colour SVGs painted through a mask so they follow the theme text colour. */
+.provider-identity-mark .brand-icon{display:block;width:20px;height:20px;background:currentColor;-webkit-mask-position:center;-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;mask-position:center;mask-size:contain;mask-repeat:no-repeat}
+.provider-identity-mark.brand-mark{color:var(--text,#e6edf3)}
+
+.nav-advanced{margin-top:10px;border-top:1px solid var(--line)}
+.nav-advanced>summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#98a2b3)}
+.nav-advanced>summary::-webkit-details-marker{display:none}
+.nav-advanced[open]>summary{color:var(--text,#e6edf3)}
+.nav-advanced>summary:focus-visible{outline:2px solid var(--accent,#42d6ff);outline-offset:2px}

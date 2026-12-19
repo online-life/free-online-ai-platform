@@ -17,3 +17,8 @@ project. No third-party icon library or font binary is bundled.
 The unreviewed third-party skill catalog was removed from the repository.
 External skills must not be imported or distributed until their source,
 license, provenance, and security review have been recorded.
+
+Brand marks in `apps/web/assets/providers/*.svg` are taken from
+`@lobehub/icons-static-svg` (MIT License, Copyright LobeHub). Each mark is the
+trademark of its owner, is used only to identify the named service, and
+implies no endorsement.

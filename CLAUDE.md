@@ -8,7 +8,7 @@ database, model provider, or execution environment.
 
 ## Non-Negotiable Rules
 
-1. Read the README and the relevant source before editing.
+1. Read the README and the relevant source before editing. The README is the only documentation file.
 2. Never change project scope without explicit authorization.
 3. Never invent completed work, test results, or capabilities.
 4. Never delete existing functionality without approval.
@@ -20,7 +20,7 @@ database, model provider, or execution environment.
 10. Paid models and paid services are never part of the default or free-first route. They may be used only through a separate, explicitly enabled "Paid" section with its own opt-in, budget, agents and accounting (owner decision 2026-12-05). A free route must never silently fall back to paid.
 11. Verify current pricing and licensing before enabling any service.
 12. Every component needs technical specifications and explicit acceptance criteria.
-13. Run the available build, type, dependency, security and test validations after each implementation task. The owner removed repository documentation and general test suites (2026-12-05) but requires security, permission and secret-leak tests for each new slice; keep those focused and run them.
+13. Run the available build, type, dependency and security validations after each implementation task. The owner removed all repository documentation, Docker files and test suites (2026-12-19); `README.md` is the only documentation. Do not re-add tests or docs without owner approval; report which checks are unavailable.
 14. Report failures honestly.
 15. Record incomplete work and unresolved risks.
 16. Keep project contexts and files isolated.
