@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need to do that you cannot do today?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed behaviour
+    validations: { required: true }
+  - type: checkboxes
+    id: free
+    attributes:
+      label: Free-first policy
+      options:
+        - label: This does not make a free route fall back to a paid one
+          required: true
+        - label: This does not need Docker or a second service (the platform stays a single modular monolith)
+          required: true

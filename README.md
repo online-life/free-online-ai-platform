@@ -7,6 +7,14 @@
 <p align="center"><strong>One interface for free AI models. Bring your own provider keys, let the platform route and organise the work, and keep everything free by policy.</strong></p>
 
 <p align="center">
+  <a href="#run-it-locally">Run locally</a> ·
+  <a href="#desktop-app">Desktop app</a> ·
+  <a href="#terminal">Terminal</a> ·
+  <a href="#brand-icons">Brand icons</a> ·
+  <a href="#status">Status</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/online-life/free-online-ai-platform/actions/workflows/ci.yml"><img src="https://github.com/online-life/free-online-ai-platform/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white" alt="Node.js 22+">
@@ -36,7 +44,7 @@ A modular monolith (no microservices):
 | --- | --- | --- |
 | API | `apps/api` | TypeScript, Prisma 6, PostgreSQL with forced row-level security and an append-only audit log. Gateway, free-only router, quota ledger, conversations, MCP server and client, agents. |
 | Web console | `apps/web` | Dependency-free JavaScript UI served by `server.mjs` with a strict CSP. |
-| Desktop shell | `apps/desktop` | Electron wrapper (unsigned, not published). |
+| Desktop app | `apps/desktop` | Electron app for macOS, Windows and Linux (unsigned, not published). |
 | Runtime | `services/ai-runtime` | Sandboxed code-execution runtime (Linux, Bubblewrap). |
 | CLI | `packages/cli`, `scripts/free-ai.mjs` | `free-ai chat` and the local launcher. |
 
@@ -60,6 +68,34 @@ Other commands: `stop`, `restart`, `status`, `logs`, `doctor`, `backup FILE`, `r
 `setup` creates `.env` (mode 600) with a bootstrap token and an encryption master key. **Back both up together with the database.** Provider API keys are never placed in files; add them in the console. Open the console, create the owner with the bootstrap token, add a provider, test it, enable it.
 
 Main variables: `DATABASE_URL`, `BOOTSTRAP_TOKEN`, `SECRETS_MASTER_KEY` (base64 of 32 random bytes), `API_HOST`, `API_PORT`, `WEB_HOST`, `WEB_PORT`, `WEB_ORIGIN`, `API_BASE_URL`, `LOG_LEVEL`. See `.env.example`.
+
+## Desktop app
+
+`apps/desktop` is an Electron shell for **macOS (DMG/ZIP, universal), Windows (NSIS installer and portable) and Linux (AppImage, deb, rpm)**. It starts and stops your local platform, runs diagnostics, opens the workspace in a window, or connects to a platform server you point it at (https, or http on localhost only). It never asks for or stores provider keys.
+
+The app drives the same `free-ai` commands as the terminal. Choose the platform folder once ("Choose platform folder"), then Set up / Start. Set up needs `DATABASE_URL` in the environment or an existing `.env`; if it is missing, the app shows the exact message.
+
+```bash
+cd apps/desktop
+npm install
+npm run dist:linux     # or dist:mac on macOS, dist:win on Windows
+```
+
+Installers land in `apps/desktop/release/`. They are **unsigned** (macOS Gatekeeper and Windows SmartScreen will warn) until signing certificates are provided to CI.
+
+## Terminal
+
+Everything the desktop app does also works from a terminal on all three systems, with Node.js 22+ and nothing else:
+
+| Task | macOS / Linux | Windows (PowerShell or cmd) |
+| --- | --- | --- |
+| Launcher | `./scripts/free-ai <command>` | `scripts\free-ai.cmd <command>` |
+| Any OS | `node scripts/free-ai.mjs <command>` | `node scripts\free-ai.mjs <command>` |
+| Chat through a running platform | `node packages/cli/bin/free-ai.js chat` | same |
+
+Commands: `setup`, `start`, `stop`, `restart`, `status`, `logs`, `doctor`, `url`, `api-url`, `backup FILE`, `restore FILE` (backup and restore need `bash` and the PostgreSQL client tools; on Windows use Git Bash or WSL). Set `FREE_AI_HOME` to run them from outside the checkout.
+
+No container runtime is used or required anywhere in the platform, the desktop app or the CI.
 
 ## Hosting it on a site
 
@@ -98,7 +134,9 @@ Report vulnerabilities privately through GitHub Security Advisories on this repo
 | Chat page with persistent conversations | Implemented; no streaming in the UI, no attachments |
 | Local launcher, backup and restore | Implemented and run against a real PostgreSQL |
 | Brand icon gallery | Implemented; verified in a browser |
-| Desktop shell | Configured; unsigned, not built or published |
+| Desktop app (Linux) | AppImage and deb built and launched here; the packaged CLI runs |
+| Desktop app (macOS, Windows) | Configured and built by CI only; never run by the maintainer; unsigned |
+| Terminal on macOS, Windows, Linux | CI smoke job on all three; full setup/start verified on Linux only |
 | Hosted multi-user service | Not built |
 | Image, audio, video generation | Not built |
 | Paid section | Policy decided; not built |

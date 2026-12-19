@@ -19,14 +19,6 @@ export async function resolveSafeProviderDestination(
     if (!allowLocal) throw new Error("PROVIDER_DESTINATION_NOT_ALLOWED");
     return [host === "localhost" || host.endsWith(".localhost") ? "127.0.0.1" : host];
   }
-  if (isDockerHostGateway(host)) {
-    if (!allowLocal) throw new Error("PROVIDER_DESTINATION_NOT_ALLOWED");
-    const addresses = await resolver(host);
-    if (!addresses.length || addresses.some((address) => !isPrivateAddress(address))) {
-      throw new Error("PROVIDER_DESTINATION_NOT_ALLOWED");
-    }
-    return addresses;
-  }
   const addresses = isIP(host) ? [host] : await resolver(host);
   if (!addresses.length || addresses.some((address) => !isPublicAddress(address))) {
     throw new Error("PROVIDER_DESTINATION_NOT_ALLOWED");
@@ -85,23 +77,6 @@ export function isLoopbackHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
   if (host === "localhost" || host.endsWith(".localhost") || host === "::1") return true;
   return isIP(host) === 4 && host.startsWith("127.");
-}
-
-export function isDockerHostGateway(hostname: string): boolean {
-  return hostname.replace(/^\[|\]$/g, "").toLowerCase() === "host.docker.internal";
-}
-
-function isPrivateAddress(address: string): boolean {
-  const version = isIP(address);
-  if (version === 4) {
-    const [a = 0, b = 0] = address.split(".").map(Number);
-    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
-  }
-  if (version === 6) {
-    const normalized = address.toLowerCase();
-    return normalized.startsWith("fc") || normalized.startsWith("fd");
-  }
-  return false;
 }
 
 function isPublicAddress(address: string): boolean {

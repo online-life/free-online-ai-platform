@@ -6,7 +6,7 @@ import type {
   FreeLLMAPIUsageSnapshot,
 } from "./provider.types";
 import {
-  array, defaultResolveHost, isDockerHostGateway, isLoopbackHost, isRecord, object,
+  array, defaultResolveHost, isLoopbackHost, isRecord, object,
   requestPinnedDestination, resolveSafeProviderDestination, SafeHttpClient,
 } from "./safe-http";
 import type { FetchLike } from "./safe-http";
@@ -33,7 +33,7 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
       throw new Error("PROVIDER_KEY_INVALID");
     }
     const url = new URL(baseUrl);
-    const localEndpoint = isLoopbackHost(url.hostname) || isDockerHostGateway(url.hostname);
+    const localEndpoint = isLoopbackHost(url.hostname);
     if (localEndpoint && options.allowLocal !== true) throw new Error("PROVIDER_LOCAL_ENDPOINT_NOT_ALLOWED");
     if (url.protocol !== "https:" && !(url.protocol === "http:" && localEndpoint && options.allowLocal === true)) {
       throw new Error("PROVIDER_URL_MUST_USE_HTTPS");

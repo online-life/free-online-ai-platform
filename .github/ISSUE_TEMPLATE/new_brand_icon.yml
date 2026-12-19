@@ -1,0 +1,17 @@
+name: Add a brand icon
+description: Request or contribute the mark for a model, provider or tool
+labels: [brand, good first issue]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Brand name
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes:
+      label: Where the single-colour SVG comes from, and its licence
+    validations: { required: true }
+  - type: markdown
+    attributes:
+      value: See "Brand icons" in the README for the three steps to add one.

@@ -3,13 +3,13 @@ name: Desktop installers
 on:
   workflow_dispatch:
   push:
-    branches: ["desktop/cross-platform-app"]
     tags: ["v*"]
   pull_request:
     paths:
       - "apps/desktop/**"
       - ".github/workflows/desktop.yml"
-      - "pnpm-workspace.yaml"
+      - "packages/cli/**"
+      - "scripts/free-ai.mjs"
 
 permissions:
   contents: read
@@ -40,6 +40,11 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      - name: Terminal check (the CLI must run on this OS)
+        run: |
+          node packages/cli/bin/free-ai.js version
+          node packages/cli/bin/free-ai.js help
+          node scripts/free-ai.mjs help
       - name: Install pinned desktop build dependencies
         working-directory: apps/desktop
         run: npm install --no-audit --no-fund

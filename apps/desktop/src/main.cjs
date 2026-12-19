@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const { spawn } = require("node:child_process");
 const { promisify } = require("node:util");
 const { execFile } = require("node:child_process");
@@ -14,6 +14,7 @@ let serviceOrigin = null;
 let mainWindow;
 let cliCommand = process.platform === "win32" ? "free-ai.cmd" : "free-ai";
 let operation = null;
+let platformHome = null;
 
 let cliIsBundled = false;
 
@@ -22,12 +23,12 @@ function runCli(args, timeout = 15 * 60 * 1000) {
     // The bundled CLI is a plain Node script: run it with Electron's own Node, so no system Node or npm is needed.
     const child = cliIsBundled ? spawn(process.execPath, [cliCommand, ...args], {
       windowsHide: true,
-      env: { ...process.env, CI: "1", ELECTRON_RUN_AS_NODE: "1" },
+      env: { ...process.env, CI: "1", ELECTRON_RUN_AS_NODE: "1", ...(platformHome ? { FREE_AI_HOME: platformHome } : {}) },
       stdio: ["ignore", "pipe", "pipe"]
     }) : spawn(cliCommand, args, {
       shell: process.platform === "win32",
       windowsHide: true,
-      env: { ...process.env, CI: "1" },
+      env: { ...process.env, CI: "1", ...(platformHome ? { FREE_AI_HOME: platformHome } : {}) },
       stdio: ["ignore", "pipe", "pipe"]
     });
     let stdout = "";
@@ -129,6 +130,7 @@ function createWindow() {
 }
 
 ipcMain.handle("platform:status", async () => {
+  await loadPlatformHome();
   const cli = Boolean(await findCli().catch(() => null));
   const urls = cli ? await getServiceUrls().catch(() => null) : null;
   return {
@@ -136,15 +138,31 @@ ipcMain.handle("platform:status", async () => {
     bootstrapAvailable: cli,
     web: urls ? await health(urls.web + "/health") : false,
     api: urls ? await health(urls.api + "/api/v1/health") : false,
-    platform: process.platform, arch: process.arch
+    platform: process.platform, arch: process.arch, platformHome
   };
+});
+
+async function loadPlatformHome() {
+  platformHome = (await readSettings(app.getPath("userData"))).platformHome;
+  return platformHome;
+}
+
+ipcMain.handle("platform:choose-folder", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { title: "Choose the Free Online AI Platform folder", properties: ["openDirectory"] });
+  if (result.canceled || !result.filePaths[0]) return { ok: false };
+  const folder = result.filePaths[0];
+  try { await access(path.join(folder, "scripts", "free-ai.mjs")); } catch { throw new Error("That folder is not a Free Online AI Platform checkout (scripts/free-ai.mjs is missing)."); }
+  await writeSettings(app.getPath("userData"), { platformHome: folder });
+  platformHome = folder;
+  return { ok: true, folder };
 });
 
 ipcMain.handle("platform:install-and-start", async () => {
   if (operation) throw new Error("Another platform operation is already running.");
   operation = (async () => {
     await ensureCli();
-    await runCli(["install", "--no-start"]);
+    await loadPlatformHome();
+    await runCli(["setup"]);
     await runCli(["start"]);
     await waitForPlatform();
     return { ok: true };
@@ -156,6 +174,7 @@ ipcMain.handle("platform:start", async () => {
   if (operation) throw new Error("Another platform operation is already running.");
   operation = (async () => {
     await findCli();
+    await loadPlatformHome();
     await runCli(["start"]);
     await waitForPlatform();
     return { ok: true };
@@ -163,10 +182,11 @@ ipcMain.handle("platform:start", async () => {
   try { return await operation; } finally { operation = null; }
 });
 
-ipcMain.handle("platform:stop", async () => { await findCli(); return runCli(["stop"], 120000); });
-ipcMain.handle("platform:diagnostics", async () => { await findCli(); return runCli(["doctor"], 120000); });
+ipcMain.handle("platform:stop", async () => { await findCli(); await loadPlatformHome(); return runCli(["stop"], 120000); });
+ipcMain.handle("platform:diagnostics", async () => { await findCli(); await loadPlatformHome(); return runCli(["doctor"], 120000); });
 ipcMain.handle("platform:open-web", async () => {
   await findCli();
+  await loadPlatformHome();
   const urls = await getServiceUrls();
   if (!(await health(urls.web + "/health"))) throw new Error("The local web console is not running. Start the platform first.");
   serviceOrigin = urls.web;

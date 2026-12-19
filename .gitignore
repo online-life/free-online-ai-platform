@@ -76,3 +76,4 @@ release-candidate-*/
 !apps/desktop/build/
 !apps/desktop/build/icon.png
 .run/
+apps/desktop/release/

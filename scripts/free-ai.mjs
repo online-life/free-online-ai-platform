@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Native launcher for Free Online AI Platform (Linux, macOS, Windows). No Docker.
+// Native launcher for Free Online AI Platform (Linux, macOS, Windows).
 // Needs: Node.js 22+, pnpm 9, and a reachable PostgreSQL (DATABASE_URL). Secrets live only in the private .env file.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -145,7 +145,7 @@ switch (cmd) {
   case "backup": viaScript("backup-postgres.sh", rest); break;
   case "restore": viaScript("restore-postgres.sh", rest); break;
   default:
-    console.log(`Free Online AI Platform (native, no Docker)
+    console.log(`Free Online AI Platform
 Usage: node scripts/free-ai.mjs <command>
   setup     write the private .env, install, migrate and build (needs DATABASE_URL)
   start     start API and web in the background

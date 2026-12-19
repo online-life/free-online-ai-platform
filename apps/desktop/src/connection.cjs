@@ -21,16 +21,20 @@ async function readSettings(dir) {
   try {
     const parsed = JSON.parse(await readFile(settingsFile(dir), "utf8"));
     const serverUrl = typeof parsed.serverUrl === "string" ? validateServerUrl(parsed.serverUrl) : null;
-    return { serverUrl };
-  } catch { return { serverUrl: null }; }
+    const platformHome = typeof parsed.platformHome === "string" && path.isAbsolute(parsed.platformHome) && parsed.platformHome.length < 1000 ? parsed.platformHome : null;
+    return { serverUrl, platformHome };
+  } catch { return { serverUrl: null, platformHome: null }; }
 }
 
-/** Stores the non-secret server address only. Never stores keys, tokens or passwords. */
-async function writeSettings(dir, { serverUrl }) {
-  const value = serverUrl === null ? null : validateServerUrl(serverUrl);
+/** Stores the non-secret server address and platform folder only. Never stores keys, tokens or passwords. */
+async function writeSettings(dir, patch) {
+  const current = await readSettings(dir);
+  const next = { ...current, ...patch };
+  const value = next.serverUrl === null ? null : validateServerUrl(next.serverUrl);
+  const platformHome = typeof next.platformHome === "string" && path.isAbsolute(next.platformHome) ? next.platformHome : null;
   await mkdir(dir, { recursive: true });
   const target = settingsFile(dir); const temp = `${target}.${process.pid}.tmp`;
-  await writeFile(temp, JSON.stringify({ serverUrl: value }), { mode: 0o600 });
+  await writeFile(temp, JSON.stringify({ serverUrl: value, platformHome }), { mode: 0o600 });
   await rename(temp, target);
 }
 

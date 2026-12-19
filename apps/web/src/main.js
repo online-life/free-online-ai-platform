@@ -828,7 +828,7 @@ const ecoNotices = new Map();
 function ecoConnectorType(baseUrl) {
   try {
     const host = new URL(baseUrl).hostname.replace(/^\[|\]$/g, "").toLowerCase();
-    const local = host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "host.docker.internal" || /^127\.\d+\.\d+\.\d+$/.test(host);
+    const local = host === "localhost" || host.endsWith(".localhost") || host === "::1" || /^127\.\d+\.\d+\.\d+$/.test(host);
     return local ? "LOCAL_OPENAI_COMPATIBLE" : "OPENAI_COMPATIBLE";
   } catch { return "OPENAI_COMPATIBLE"; }
 }

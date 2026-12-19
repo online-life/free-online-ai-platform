@@ -1,7 +1,7 @@
 {
   "name": "free-online-ai-platform",
   "version": "0.1.0",
-  "description": "Command-line client for Free Online AI Platform (native, no Docker)",
+  "description": "Command-line client for Free Online AI Platform",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {

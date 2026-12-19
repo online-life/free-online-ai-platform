@@ -9,9 +9,9 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --publish never",
-    "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "dist:mac": "electron-builder --mac dmg zip --universal --publish never",
-    "dist:linux": "electron-builder --linux AppImage deb rpm --x64 --publish never"
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --universal --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.6.0",
@@ -27,24 +27,57 @@
     "files": [
       "src/**/*",
       "build/icon.png",
+      "build/icon.ico",
+      "build/icon.icns",
       "package.json"
     ],
     "extraResources": [
-      { "from": "../../packages/cli", "to": "cli", "filter": ["bin/**/*", "package.json"] }
+      {
+        "from": "../../packages/cli",
+        "to": "cli",
+        "filter": [
+          "bin/**/*",
+          "package.json"
+        ]
+      }
     ],
     "artifactName": "Free-Online-AI-Platform-${version}-${os}-${arch}.${ext}",
     "mac": {
       "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
       "target": [
-        "dmg",
-        "zip"
-      ]
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "hardenedRuntime": true
     },
     "win": {
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
-      "artifactName": "Free-Online-AI-Platform-${version}-win-${arch}.${ext}"
+      "artifactName": "Free-Online-AI-Platform-${version}-win-${arch}.${ext}",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -56,13 +89,42 @@
     "linux": {
       "category": "Development",
       "target": [
-        "AppImage",
-        "deb",
-        "rpm"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "artifactName": "Free-Online-AI-Platform-${version}-linux-${arch}.${ext}",
-      "maintainer": "Mr. Joe"
-    }
+      "maintainer": "Mr. Joe",
+      "icon": "build/icon.png",
+      "syncDesktopName": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "online-life",
+        "repo": "free-online-ai-platform"
+      }
+    ]
   },
-  "homepage": "https://github.com/online-life/free-online-ai-platform"
+  "homepage": "https://github.com/online-life/free-online-ai-platform",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/online-life/free-online-ai-platform.git"
+  },
+  "desktopName": "free-online-ai-platform.desktop"
 }

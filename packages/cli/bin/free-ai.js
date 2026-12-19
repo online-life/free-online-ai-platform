@@ -10,7 +10,7 @@ const LAUNCHER = ["setup", "install", "start", "stop", "restart", "status", "log
 
 function help() {
   process.stdout.write(`
-${APP_NAME} (native, no Docker)
+${APP_NAME}
 
 Usage: free-ai <command>
 

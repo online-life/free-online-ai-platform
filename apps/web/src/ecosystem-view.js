@@ -139,7 +139,7 @@ const ERROR_LABELS = {
   LOCAL_MODELS_DISABLED: "Local endpoints are turned off in the platform policy. A platform owner can enable them under Models.",
   PROVIDER_HEALTH_CHECK_REQUIRED: "Enabling needs a successful connection test within the last 5 minutes. Run Test connection first.",
   LOCAL_PROVIDER_CONNECTOR_REQUIRED: "This address is local, so it must be added as a local runtime or gateway.",
-  LOCAL_PROVIDER_ENDPOINT_REQUIRED: "A local connection must point to localhost or the Docker host.",
+  LOCAL_PROVIDER_ENDPOINT_REQUIRED: "A local connection must point to localhost (127.0.0.1).",
   PROVIDER_NOT_FOUND: "This connection no longer exists.",
 };
 
